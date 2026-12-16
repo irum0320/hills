@@ -11,7 +11,7 @@ on:
       - ".github/workflows/build.yml"
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: ipa-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,9 +20,9 @@ permissions:
 jobs:
   build:
     name: Unsigned IPA
-    # arm64 runner. 기본 Xcode를 그대로 쓴다 (Xcode 전환 단계 없음).
-    # macos-26 label은 runner 배정을 몇 분씩 기다렸다. macos-latest는 같은 image이고 바로 배정된다. (관찰됨, 2026-12)
-    runs-on: macos-latest
+    # Intel runner. arm64와 같은 Xcode가 기본으로 들어 있다 (Xcode 전환 단계 없음).
+    # arm64 runner(macos-26, macos-latest)는 10분 넘게 배정되지 않았다. (관찰됨, 2026-12-16)
+    runs-on: macos-26-intel
     timeout-minutes: 20
     env:
       APP_NAME: HomeControl
