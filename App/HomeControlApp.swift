@@ -9,6 +9,7 @@ struct HomeControlApp: App {
             RootView(model: model)
                 .environmentObject(model.session)
                 .environmentObject(model.log)
+                .environmentObject(model.hills)
         }
     }
 }
@@ -18,6 +19,8 @@ struct HomeControlApp: App {
 final class AppModel: ObservableObject {
     let log: RequestLog
     let session: SessionStore
+    /// 마이 힐스(엘리베이터 호출). HT 로그인과는 따로다.
+    let hills: HillsStore
     let lights: DeviceStore
     let heating: DeviceStore
     let aircons: DeviceStore
@@ -29,6 +32,7 @@ final class AppModel: ObservableObject {
         let client = HTClient(session: session, log: log)
         self.log = log
         self.session = session
+        hills = HillsStore(log: log)
         lights = DeviceStore(kind: .light, client: client)
         heating = DeviceStore(kind: .heating, client: client)
         aircons = DeviceStore(kind: .aircon, client: client)

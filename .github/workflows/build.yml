@@ -39,10 +39,29 @@ jobs:
           xcodebuild -version
           swift --version
 
+      # Intel runner에서는 Homebrew가 XcodeGen을 source에서 build해 8분쯤 걸렸다. (관찰됨, 2026-12-16)
+      # 그래서 release의 실행 파일(Intel·arm64 겸용)을 받아 쓰고, 안 되면 Homebrew로 돌아간다.
       - name: Install XcodeGen
+        env:
+          XCODEGEN_VERSION: "2.49.1"
+          XCODEGEN_SHA256: "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
         run: |
+          install_from_release() {
+            local dir="$RUNNER_TEMP/xcodegen-release"
+            rm -rf "$dir" && mkdir -p "$dir" || return 1
+            curl -fsSL --retry 2 --max-time 120 -o "$dir/xcodegen.zip" \
+              "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" || return 1
+            echo "$XCODEGEN_SHA256  $dir/xcodegen.zip" | shasum -a 256 -c - || return 1
+            unzip -q "$dir/xcodegen.zip" -d "$dir" || return 1
+            "$dir/xcodegen/bin/xcodegen" --version || return 1
+            echo "$dir/xcodegen/bin" >> "$GITHUB_PATH"
+            export PATH="$dir/xcodegen/bin:$PATH"
+          }
           if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen || HOMEBREW_NO_AUTO_UPDATE= brew install xcodegen
+            if ! install_from_release; then
+              echo "::warning::XcodeGen release 설치에 실패해 Homebrew로 설치합니다."
+              brew install xcodegen || HOMEBREW_NO_AUTO_UPDATE= brew install xcodegen
+            fi
           fi
           xcodegen --version
 

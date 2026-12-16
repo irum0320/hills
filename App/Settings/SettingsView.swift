@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 설정. 이 화면은 요청을 보내지 않는다.
+/// 설정. 이 화면이 보내는 요청은 마이 힐스 "로그인" 버튼의 1회뿐이다.
 struct SettingsView: View {
     let model: AppModel
 
@@ -25,6 +25,8 @@ struct SettingsView: View {
                 }
 
                 AutoLoginSection()
+
+                MyHillsSection()
 
                 Section {
                     NavigationLink("요청 기록") {
@@ -137,6 +139,80 @@ private struct AutoLoginSection: View {
             saveFailed = false
         } else {
             saveFailed = true
+        }
+    }
+}
+
+/// 마이 힐스 로그인. 엘리베이터 호출에만 쓴다. HT 로그인과는 다른 계정이다.
+/// ID와 비밀번호는 로그인 요청에만 쓰고 저장하지 않는다. Keychain에는 token만 둔다.
+private struct MyHillsSection: View {
+    @EnvironmentObject private var hills: HillsStore
+
+    @State private var userID = ""
+    @State private var password = ""
+    @State private var showsPassword = false
+
+    var body: some View {
+        Section {
+            if hills.isSignedIn {
+                LabeledContent("상태", value: "로그인됨")
+                if let date = hills.signedInAt {
+                    LabeledContent("로그인한 때", value: date.formatted(date: .abbreviated, time: .shortened))
+                }
+                Button("마이 힐스 로그아웃", role: .destructive) {
+                    hills.signOut()
+                }
+            } else {
+                // textContentType은 주지 않는다. iOS가 이 값을 암호 앱에 저장하자고 권하지 않게 한다.
+                TextField("마이 힐스 아이디", text: $userID)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if showsPassword {
+                    TextField("비밀번호", text: $password)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } else {
+                    SecureField("비밀번호", text: $password)
+                }
+                Toggle("비밀번호 표시", isOn: $showsPassword)
+                Button {
+                    signIn()
+                } label: {
+                    HStack {
+                        Text("로그인")
+                        Spacer()
+                        if hills.isSigningIn {
+                            ProgressView()
+                        }
+                    }
+                }
+                .disabled(trimmedID.isEmpty || password.isEmpty || hills.isSigningIn)
+            }
+            if let error = hills.signInError {
+                Text(verbatim: error)
+                    .foregroundStyle(.red)
+            }
+        } header: {
+            Text("마이 힐스 (엘리베이터 호출)")
+        } footer: {
+            Text("ID와 비밀번호는 로그인 요청에만 쓰고 저장하지 않습니다. 받은 token만 이 iPhone의 Keychain에 둡니다. 로그인은 버튼을 누를 때 한 번만 보내고, 틀려도 다시 시도하지 않습니다. 로그아웃은 이 기기의 token만 지우고 서버에는 요청을 보내지 않습니다.")
+        }
+    }
+
+    private var trimmedID: String {
+        userID.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func signIn() {
+        let id = trimmedID
+        let secret = password
+        // 틀린 비밀번호를 같은 값으로 다시 누르지 않게, 결과와 상관없이 입력란에서 지운다.
+        password = ""
+        showsPassword = false
+        Task {
+            if await hills.signIn(id: id, password: secret) {
+                userID = ""
+            }
         }
     }
 }
