@@ -1,0 +1,15 @@
+# XcodeGen이 CI에서 만든다
+*.xcodeproj/
+*.xcworkspace/
+
+# 빌드 결과
+build/
+DerivedData/
+Payload/
+*.ipa
+xcodebuild.log
+
+# 개인 참고 문서. public repo에 올리지 않는다
+HT-homeservice-API.md
+
+.DS_Store

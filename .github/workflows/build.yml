@@ -1,0 +1,138 @@
+name: Build IPA
+
+# 앱 코드나 빌드 설정이 바뀐 push와 수동 실행에서만 돈다. 문서만 고친 push는 빌드하지 않는다.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "App/**"
+      - "project.yml"
+      - ".github/workflows/build.yml"
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Unsigned IPA
+    # arm64 runner. 기본 Xcode를 그대로 쓴다 (Xcode 전환 단계 없음).
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      APP_NAME: HomeControl
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen || HOMEBREW_NO_AUTO_UPDATE= brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          if xcodebuild build \
+              -project "$APP_NAME.xcodeproj" \
+              -scheme "$APP_NAME" \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination "generic/platform=iOS" \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              COMPILER_INDEX_STORE_ENABLE=NO \
+              DEBUG_INFORMATION_FORMAT=dwarf \
+              CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+              > xcodebuild.log 2>&1; then
+            tail -n 3 xcodebuild.log
+          else
+            echo "::group::xcodebuild errors"
+            grep -E "error: |BUILD FAILED|The following build commands failed" xcodebuild.log | sort -u | head -n 80 || true
+            echo "::endgroup::"
+            {
+              echo "### Build failed"
+              echo
+              echo '```'
+              grep -E "error: " xcodebuild.log | sed "s|$GITHUB_WORKSPACE/||g" | sort -u | head -n 60 || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E "^/.+:[0-9]+:[0-9]+: error: " xcodebuild.log | sort -u | head -n 30 \
+              | sed -E "s|^$GITHUB_WORKSPACE/([^:]+):([0-9]+):([0-9]+): error: (.*)$|::error file=\1,line=\2,col=\3::\4|" || true
+            tail -n 40 xcodebuild.log
+            exit 1
+          fi
+
+      - name: Package IPA
+        run: |
+          APP="build/Build/Products/Release-iphoneos/$APP_NAME.app"
+          test -d "$APP"
+          test -f "$APP/$APP_NAME"
+          test -f "$APP/Info.plist"
+          lipo -archs "$APP/$APP_NAME"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist"
+
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry "$APP_NAME.ipa" Payload
+          ls -lh "$APP_NAME.ipa"
+
+          WARNINGS=$(grep -E "^$GITHUB_WORKSPACE/App/.+: warning: " xcodebuild.log | sed "s|$GITHUB_WORKSPACE/||" | sort -u | head -n 40 || true)
+          {
+            echo "### $APP_NAME.ipa"
+            echo
+            echo "- build: ${{ github.run_number }}"
+            echo "- size: $(du -h "$APP_NAME.ipa" | cut -f1)"
+            echo "- $(xcodebuild -version | tr '\n' ' ')"
+            if [ -n "$WARNINGS" ]; then
+              echo
+              echo "<details><summary>Warnings</summary>"
+              echo
+              echo '```'
+              echo "$WARNINGS"
+              echo '```'
+              echo
+              echo "</details>"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # archive: false면 zip으로 한 번 더 싸지 않고 .ipa 그대로 올린다. 이름은 파일 이름을 따른다.
+      - name: Upload IPA
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.APP_NAME }}.ipa
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+      - name: Upload build log (실패했을 때만)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          path: xcodebuild.log
+          archive: false
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
