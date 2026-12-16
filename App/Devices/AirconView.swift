@@ -1,12 +1,17 @@
 import SwiftUI
 
-/// 에어컨. 켜기/끄기, 풍량, 설정 온도는 확인됨. mode는 코드 기준이라 따로 표시한다. (문서 4.9절)
+/// 에어컨과 환기. 탭 수를 줄이려고 한 화면에 둔다.
+/// 에어컨: 켜기/끄기, 풍량, 설정 온도는 확인됨. mode는 코드 기준이라 따로 표시한다. (문서 4.9절)
+/// 환기: 켜기/끄기와 풍량 모두 확인됨. (문서 4.9절)
 struct AirconView: View {
     @ObservedObject var store: DeviceStore
+    @ObservedObject var fans: DeviceStore
     let isActive: Bool
 
+    static let title = "에어컨·환기"
+
     var body: some View {
-        DeviceScreen(store: store, isActive: isActive) {
+        DeviceScreen(store: store, also: fans, title: Self.title, isActive: isActive) {
             ForEach(store.devices) { device in
                 Section {
                     PowerToggle(store: store, device: device, title: "전원")
@@ -15,6 +20,16 @@ struct AirconView: View {
                     AirconModeRow(store: store, device: device)
                 } header: {
                     Text(verbatim: device.fullName)
+                }
+            }
+            ForEach(fans.devices) { device in
+                Section {
+                    PowerToggle(store: fans, device: device, title: "전원")
+                    WindPicker(store: fans, device: device)
+                } header: {
+                    Text(verbatim: device.fullName)
+                } footer: {
+                    Text("풍량은 켜져 있을 때 바꿀 수 있습니다.")
                 }
             }
         }

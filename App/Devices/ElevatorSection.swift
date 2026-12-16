@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 엘리베이터 호출 버튼. 누르면 마이 힐스 서버로 PUT 1회.
+/// 엘리베이터 호출 버튼. 누르면 마이 힐스 서버로 PUT 1회. (확인됨, 2026-12-16 기기에서 호출 성공)
 struct ElevatorSection: View {
     @EnvironmentObject private var hills: HillsStore
 
@@ -13,7 +13,6 @@ struct ElevatorSection: View {
             } label: {
                 HStack(spacing: 8) {
                     Label("엘리베이터 호출", systemImage: "arrow.up.arrow.down")
-                    UnverifiedBadge()
                     Spacer()
                     if hills.isCalling {
                         ProgressView()

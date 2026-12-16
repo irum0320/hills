@@ -25,6 +25,7 @@ final class AppModel: ObservableObject {
     let heating: DeviceStore
     let aircons: DeviceStore
     let fans: DeviceStore
+    let sockets: DeviceStore
 
     init() {
         let log = RequestLog()
@@ -37,11 +38,12 @@ final class AppModel: ObservableObject {
         heating = DeviceStore(kind: .heating, client: client)
         aircons = DeviceStore(kind: .aircon, client: client)
         fans = DeviceStore(kind: .fan, client: client)
+        sockets = DeviceStore(kind: .wallsocket, client: client)
     }
 
     func logout() async {
         await session.logout()
-        for store in [lights, heating, aircons, fans] {
+        for store in [lights, heating, aircons, fans, sockets] {
             store.reset()
         }
     }
@@ -50,8 +52,9 @@ final class AppModel: ObservableObject {
 enum AppTab: Hashable {
     case light
     case heating
+    /// 에어컨과 환기.
     case aircon
-    case fan
+    case socket
     case settings
 }
 
@@ -79,7 +82,7 @@ struct RootView: View {
     }
 }
 
-/// 탭마다 기기 종류 하나. 보이는 탭만 목록을 읽는다.
+/// 보이는 탭만 목록을 읽는다. iPhone은 탭을 5개까지만 한 줄에 보여 주므로 환기는 에어컨 탭에 같이 둔다.
 struct MainTabView: View {
     let model: AppModel
     @Binding var tab: AppTab
@@ -98,17 +101,17 @@ struct MainTabView: View {
                 }
                 .tag(AppTab.heating)
 
-            AirconView(store: model.aircons, isActive: tab == .aircon)
+            AirconView(store: model.aircons, fans: model.fans, isActive: tab == .aircon)
                 .tabItem {
-                    Label(DeviceKind.aircon.title, systemImage: DeviceKind.aircon.symbol)
+                    Label(AirconView.title, systemImage: DeviceKind.aircon.symbol)
                 }
                 .tag(AppTab.aircon)
 
-            FanView(store: model.fans, isActive: tab == .fan)
+            WallSocketView(store: model.sockets, isActive: tab == .socket)
                 .tabItem {
-                    Label(DeviceKind.fan.title, systemImage: DeviceKind.fan.symbol)
+                    Label(DeviceKind.wallsocket.title, systemImage: DeviceKind.wallsocket.symbol)
                 }
-                .tag(AppTab.fan)
+                .tag(AppTab.socket)
 
             SettingsView(model: model)
                 .tabItem {

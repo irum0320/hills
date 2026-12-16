@@ -24,6 +24,10 @@ enum HTCommand {
     static let mode = "mode"
     static let setTemperature = "setTemperature"
     static let currTemperature = "currTemperature"
+    /// 대기전력 콘센트의 절전. 속성 API의 이름은 `sleepMode`지만 상태 응답은 `sleep`이다. (확인됨, 문서 4.6절)
+    static let sleep = "sleep"
+    /// 대기전력 콘센트의 현재 사용량. (확인됨, 문서 4.5절)
+    static let currentWatt = "currentWatt"
 }
 
 enum HTPower {
@@ -31,12 +35,14 @@ enum HTPower {
     static let off = "off"
 }
 
-/// 1차 범위의 기기 종류.
+/// 앱이 다루는 기기 종류.
 enum DeviceKind: String, CaseIterable {
     case light
     case heating
     case aircon
     case fan
+    /// 대기전력 콘센트.
+    case wallsocket
 
     /// 목록 API의 `deviceType` 값. (확인됨, 문서 4.5절)
     var deviceType: String {
@@ -50,6 +56,7 @@ enum DeviceKind: String, CaseIterable {
         case .heating: return "heaters"
         case .aircon: return "aircons"
         case .fan: return "fans"
+        case .wallsocket: return "wall-sockets"
         }
     }
 
@@ -66,6 +73,9 @@ enum DeviceKind: String, CaseIterable {
         case .fan:
             // 환기는 켜기만 fans로, 끄기와 풍량은 웹이 aircons로 보낸다.
             return command == HTCommand.power && value == HTPower.on ? "fans" : "aircons"
+        case .wallsocket:
+            // 코드 기준. 실제로 보내 본 적이 없다. (문서 4.5절)
+            return "wall-sockets"
         }
     }
 
@@ -78,6 +88,8 @@ enum DeviceKind: String, CaseIterable {
             return command == HTCommand.setTemperature   // power는 코드 기준
         case .aircon:
             return command != HTCommand.mode             // mode는 코드 기준
+        case .wallsocket:
+            return false                                 // power는 코드 기준, sleep은 후보
         }
     }
 
@@ -87,6 +99,7 @@ enum DeviceKind: String, CaseIterable {
         case .heating: return "난방"
         case .aircon: return "에어컨"
         case .fan: return "환기"
+        case .wallsocket: return "콘센트"
         }
     }
 
@@ -96,6 +109,7 @@ enum DeviceKind: String, CaseIterable {
         case .heating: return "flame"
         case .aircon: return "snowflake"
         case .fan: return "wind"
+        case .wallsocket: return "powerplug"
         }
     }
 }

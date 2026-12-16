@@ -7,7 +7,7 @@ import Foundation
 /// - access token이 만료됐으면 호출 직전에 갱신을 1회만 시도한다. 실패하면 호출하지 않는다.
 /// - token은 기록하지 않는다. 응답은 key 이름과 짧은 상태 값만 요약한다.
 /// - 공식 앱은 `device-id`, `brandcd` 같은 header도 보내지만 여기서는 `Authorization`과 `Accept`만 붙인다.
-///   (`User-Agent` 같은 기본 header는 URLSession이 붙인다.) 서버가 나머지를 요구하는지는 모른다. (미확인)
+///   (`User-Agent` 같은 기본 header는 URLSession이 붙인다.) 이것만으로 호출된다. (확인됨, 2026-12-16)
 /// - 알려진 한계: URLSession이 redirect나 끊긴 연결에서 같은 요청을 스스로 다시 보낼 수 있다. 앱 코드는 다시 보내지 않는다.
 @MainActor
 final class HillsStore: ObservableObject {
@@ -81,7 +81,7 @@ final class HillsStore: ObservableObject {
 
     // MARK: - 엘리베이터
 
-    /// 엘리베이터 호출. (관찰됨: 공식 앱이 body 없는 PUT으로 호출하고 200을 받았다)
+    /// 엘리베이터 호출. body 없는 PUT 1회. (확인됨, 2026-12-16 이 앱에서 호출 성공)
     func callElevator() async {
         guard !isCalling, var current = tokens else { return }
         isCalling = true

@@ -2,16 +2,62 @@ import SwiftUI
 
 // 기기 화면들이 같이 쓰는 부품.
 
+/// 서버가 준 순서를 지키면서 방(`deviceLocation`)별로 묶은 기기들.
+struct DeviceRoom: Identifiable {
+    let name: String
+    let devices: [Device]
+
+    var id: String {
+        name
+    }
+
+    /// `first`에 적은 이름으로 시작하는 방을 그 순서대로 앞에 둔다. 나머지는 서버가 준 순서 그대로다.
+    static func group(_ devices: [Device], first: [String] = []) -> [DeviceRoom] {
+        var order: [String] = []
+        var grouped: [String: [Device]] = [:]
+        for device in devices {
+            let name = device.deviceLocation.isEmpty ? "기타" : device.deviceLocation
+            if grouped[name] == nil {
+                order.append(name)
+            }
+            grouped[name, default: []].append(device)
+        }
+        // 앞에 둘 이름마다 해당하는 방을 차례로 꺼내고, 남은 방을 뒤에 붙인다.
+        var remaining = order
+        var arranged: [String] = []
+        for prefix in first {
+            arranged.append(contentsOf: remaining.filter { $0.hasPrefix(prefix) })
+            remaining.removeAll { $0.hasPrefix(prefix) }
+        }
+        arranged.append(contentsOf: remaining)
+        return arranged.map { DeviceRoom(name: $0, devices: grouped[$0] ?? []) }
+    }
+}
+
 /// 기기 탭의 공통 틀. 탭을 열 때 목록을 한 번 읽고, 당겨서 새로고침할 수 있다.
+/// `also`를 주면 두 번째 종류도 같은 화면에서 읽는다. 앞 요청이 끝난 뒤에 다음 요청을 보낸다.
 struct DeviceScreen<Content: View>: View {
     @ObservedObject private var store: DeviceStore
+    /// 두 번째 종류. 없으면 `store`와 같은 객체를 넣어 두고 쓰지 않는다.
+    @ObservedObject private var extra: DeviceStore
+    private let hasExtra: Bool
+    private let title: String
     private let isActive: Bool
     private let content: Content
 
     @Environment(\.scenePhase) private var scenePhase
 
-    init(store: DeviceStore, isActive: Bool, @ViewBuilder content: () -> Content) {
+    init(
+        store: DeviceStore,
+        also extra: DeviceStore? = nil,
+        title: String? = nil,
+        isActive: Bool,
+        @ViewBuilder content: () -> Content
+    ) {
         _store = ObservedObject(wrappedValue: store)
+        _extra = ObservedObject(wrappedValue: extra ?? store)
+        hasExtra = extra != nil
+        self.title = title ?? store.kind.title
         self.isActive = isActive
         self.content = content()
     }
@@ -25,6 +71,12 @@ struct DeviceScreen<Content: View>: View {
                             .foregroundStyle(.orange)
                     }
                 }
+                if hasExtra, let error = extra.loadError {
+                    Section {
+                        Label(extra.kind.title + ": " + error, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
+                }
                 content
                 if let date = store.lastLoaded {
                     Section {
@@ -34,32 +86,50 @@ struct DeviceScreen<Content: View>: View {
                     }
                 }
             }
-            .navigationTitle(store.kind.title)
+            .navigationTitle(title)
             .overlay {
                 placeholder
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    if store.isLoading {
+                    if isLoading {
                         ProgressView()
                     }
                 }
             }
             .refreshable {
                 await store.reload()
+                if hasExtra {
+                    await extra.reload()
+                }
             }
         }
         // 이 탭이 보이게 되거나 앱으로 돌아왔을 때만 읽는다. 주기적으로 읽지 않는다.
         .task(id: shouldLoad) {
             if shouldLoad {
                 await store.loadIfStale()
+                if hasExtra {
+                    await extra.loadIfStale()
+                }
             }
         }
         .alert("알림", isPresented: noticeIsPresented) {
             Button("확인", role: .cancel) {}
         } message: {
-            Text(verbatim: store.notice ?? "")
+            Text(verbatim: notice ?? "")
         }
+    }
+
+    private var isLoading: Bool {
+        store.isLoading || (hasExtra && extra.isLoading)
+    }
+
+    private var notice: String? {
+        store.notice ?? (hasExtra ? extra.notice : nil)
+    }
+
+    private var isEmpty: Bool {
+        store.devices.isEmpty && (!hasExtra || extra.devices.isEmpty)
     }
 
     private var shouldLoad: Bool {
@@ -68,10 +138,14 @@ struct DeviceScreen<Content: View>: View {
 
     private var noticeIsPresented: Binding<Bool> {
         Binding(
-            get: { store.notice != nil },
+            get: { notice != nil },
             set: { isPresented in
-                if !isPresented {
+                guard !isPresented else { return }
+                // 보여 준 것만 지운다.
+                if store.notice != nil {
                     store.notice = nil
+                } else if hasExtra {
+                    extra.notice = nil
                 }
             }
         )
@@ -79,8 +153,8 @@ struct DeviceScreen<Content: View>: View {
 
     @ViewBuilder
     private var placeholder: some View {
-        if store.devices.isEmpty {
-            if store.isLoading {
+        if isEmpty {
+            if isLoading {
                 ProgressView("불러오는 중")
             } else if store.lastLoaded != nil {
                 Text("기기가 없습니다.")

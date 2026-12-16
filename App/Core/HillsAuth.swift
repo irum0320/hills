@@ -119,8 +119,8 @@ enum HillsAuthError: Error {
 /// 지키는 것:
 /// - 로그인은 사용자가 "로그인"을 누를 때 1회, 갱신은 호출 직전에 필요할 때 1회만 보낸다. 스스로 다시 보내지 않는다.
 /// - 비밀번호와 token은 기록하지 않는다. 비밀번호는 요청 body에만 쓰고 버린다.
-/// - `USER_PASSWORD_AUTH`가 켜져 있다는 것은 가짜 ID 요청 1회의 오류 문구로 판단했다. (2026-12-16)
-///   실제 계정으로는 이 앱에서 처음 확인한다.
+/// - `USER_PASSWORD_AUTH` 로그인은 이 앱에서 실제 계정으로 됐다. (확인됨, 2026-12-16)
+///   `REFRESH_TOKEN_AUTH` 갱신은 아직 일어난 적이 없다. (미확인)
 @MainActor
 final class HillsAuth {
     private let urlSession: URLSession

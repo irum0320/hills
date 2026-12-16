@@ -5,15 +5,6 @@ struct LightsView: View {
     @ObservedObject var store: DeviceStore
     let isActive: Bool
 
-    private struct Room: Identifiable {
-        let name: String
-        let devices: [Device]
-
-        var id: String {
-            name
-        }
-    }
-
     var body: some View {
         DeviceScreen(store: store, isActive: isActive) {
             ElevatorSection()
@@ -29,22 +20,15 @@ struct LightsView: View {
         }
     }
 
-    /// 서버가 준 순서를 지키면서 방별로 묶는다.
-    private var rooms: [Room] {
-        var order: [String] = []
-        var grouped: [String: [Device]] = [:]
-        for device in store.devices {
-            let name = device.deviceLocation.isEmpty ? "기타" : device.deviceLocation
-            if grouped[name] == nil {
-                order.append(name)
-            }
-            grouped[name, default: []].append(device)
-        }
-        return order.map { Room(name: $0, devices: grouped[$0] ?? []) }
+    /// 방을 보여 줄 순서. 여기에 없는 방은 그 뒤에 서버가 준 순서로 온다. (2026-12-16 사용자 지정)
+    private static let roomOrder = ["침실", "거실", "주방"]
+
+    private var rooms: [DeviceRoom] {
+        DeviceRoom.group(store.devices, first: Self.roomOrder)
     }
 
     /// 방 이름과 "이 방 켜기/끄기". 상태가 다른 조명에만 순서대로 요청을 보낸다.
-    private func header(for room: Room) -> some View {
+    private func header(for room: DeviceRoom) -> some View {
         HStack(spacing: 16) {
             Text(verbatim: room.name)
             Spacer()
