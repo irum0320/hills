@@ -28,6 +28,7 @@ final class AppModel: ObservableObject {
     let fans: DeviceStore
     let sockets: DeviceStore
     let gas: DeviceStore
+    let switches: DeviceStore
 
     init() {
         let log = RequestLog()
@@ -43,11 +44,12 @@ final class AppModel: ObservableObject {
         fans = DeviceStore(kind: .fan, client: client)
         sockets = DeviceStore(kind: .wallsocket, client: client)
         gas = DeviceStore(kind: .gas, client: client)
+        switches = DeviceStore(kind: .multiSwitch, client: client)
     }
 
     func logout() async {
         await session.logout()
-        for store in [lights, heating, aircons, fans, sockets, gas] {
+        for store in [lights, heating, aircons, fans, sockets, gas, switches] {
             store.reset()
         }
     }
@@ -93,7 +95,7 @@ struct MainTabView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            LightsView(store: model.lights, gas: model.gas, isActive: tab == .light)
+            LightsView(store: model.lights, gas: model.gas, switches: model.switches, isActive: tab == .light)
                 .tabItem {
                     Label(DeviceKind.light.title, systemImage: DeviceKind.light.symbol)
                 }

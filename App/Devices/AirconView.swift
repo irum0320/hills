@@ -12,16 +12,7 @@ struct AirconView: View {
 
     var body: some View {
         DeviceScreen(store: store, also: fans, title: Self.title, isActive: isActive) {
-            ForEach(store.devices) { device in
-                Section {
-                    PowerToggle(store: store, device: device, title: "전원")
-                    TemperatureControl(store: store, device: device)
-                    WindPicker(store: store, device: device)
-                    AirconModeRow(store: store, device: device)
-                } header: {
-                    Text(verbatim: device.fullName)
-                }
-            }
+            // 환기를 위에 둔다. (2026-12-16 사용자 요청)
             ForEach(fans.devices) { device in
                 Section {
                     PowerToggle(store: fans, device: device, title: "전원")
@@ -30,6 +21,16 @@ struct AirconView: View {
                     Text(verbatim: device.fullName)
                 } footer: {
                     Text("풍량은 켜져 있을 때 바꿀 수 있습니다.")
+                }
+            }
+            ForEach(store.devices) { device in
+                Section {
+                    PowerToggle(store: store, device: device, title: "전원")
+                    TemperatureControl(store: store, device: device)
+                    WindPicker(store: store, device: device)
+                    AirconModeRow(store: store, device: device)
+                } header: {
+                    Text(verbatim: device.fullName)
                 }
             }
         }

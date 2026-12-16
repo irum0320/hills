@@ -3,9 +3,9 @@ import SwiftUI
 /// 대기전력 콘센트. 방별로 묶어 보여 준다.
 ///
 /// 상태 항목(`power`, `sleep`, `currentWatt`)은 확인됨. (문서 4.5절)
-/// 제어는 둘 다 실제로 보내 본 적이 없어서 "미확인" 표시가 붙는다.
-/// - 전원: `power`에 `on`/`off`. (코드 기준, 문서 4.5절)
-/// - 절전: `sleep`에 `on`/`off`. 웹 코드에 제어 정의가 없는 후보다. 상태 값이 `on`이나 `off`로 읽힐 때만 스위치를 보여 준다.
+/// - 전원: `power`에 `on`/`off`. (확인됨, 2026-12-16 기기에서 켜기와 끄기)
+/// - 절전: `sleep`에 `on`/`off`. 웹 코드에는 제어 정의가 없었지만 기기에서 바뀌고 유지됐다. (확인됨, 2026-12-16)
+///   상태 값이 `on`이나 `off`로 읽힐 때만 스위치를 보여 준다.
 /// 방 단위로 한꺼번에 끄는 버튼은 두지 않는다. 끄면 꽂힌 기기의 전원이 끊기기 때문이다. (문서 7장)
 struct WallSocketView: View {
     @ObservedObject var store: DeviceStore
@@ -39,7 +39,9 @@ private struct SocketPowerRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text(verbatim: device.shortName)
-                    UnverifiedBadge()
+                    if !store.kind.isConfirmed(HTCommand.power) {
+                        UnverifiedBadge()
+                    }
                     if !device.isUsable {
                         Text("사용 불가")
                             .font(.caption)
@@ -100,7 +102,9 @@ private struct SocketSleepRow: View {
             Toggle(isOn: isOn) {
                 HStack(spacing: 8) {
                     Text("절전")
-                    UnverifiedBadge()
+                    if !store.kind.isConfirmed(HTCommand.sleep) {
+                        UnverifiedBadge()
+                    }
                 }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)

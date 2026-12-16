@@ -20,8 +20,9 @@ final class DeviceStore: ObservableObject {
     private let client: HTClient
     private var loadTask: Task<Void, Never>?
 
-    /// 이 시간 안에 읽은 목록이 있으면 탭을 다시 열어도 요청하지 않는다.
-    private static let freshness: TimeInterval = 60
+    /// 탭을 열거나 앱으로 돌아올 때마다 새로 읽는다. 다만 이 시간 안에 읽은 목록이 있으면 요청하지 않는다.
+    /// 탭을 빠르게 오갈 때 요청이 겹치지 않게 하는 정도로만 짧게 둔다. (2026-12-16, 전에는 60초)
+    private static let freshness: TimeInterval = 5
 
     init(kind: DeviceKind, client: HTClient) {
         self.kind = kind
@@ -116,6 +117,12 @@ final class DeviceStore: ObservableObject {
         if kind == .gas {
             guard command == HTCommand.power, value == HTPower.off,
                   currentValue(command, of: id) == HTPower.on else {
+                return false
+            }
+        }
+        // 일괄 스위치는 소등(`light`)만 다룬다. 같은 기기의 가스 항목은 보내지 않는다.
+        if kind == .multiSwitch {
+            guard command == HTCommand.light, value == HTPower.on || value == HTPower.off else {
                 return false
             }
         }

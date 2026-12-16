@@ -35,12 +35,14 @@ struct DeviceRoom: Identifiable {
 }
 
 /// 기기 탭의 공통 틀. 탭을 열 때 목록을 한 번 읽고, 당겨서 새로고침할 수 있다.
-/// `also`를 주면 두 번째 종류도 같은 화면에서 읽는다. 앞 요청이 끝난 뒤에 다음 요청을 보낸다.
+/// `also`와 `and`를 주면 다른 종류도 같은 화면에서 읽는다. 앞 요청이 끝난 뒤에 다음 요청을 보낸다.
 struct DeviceScreen<Content: View>: View {
     @ObservedObject private var store: DeviceStore
-    /// 두 번째 종류. 없으면 `store`와 같은 객체를 넣어 두고 쓰지 않는다.
+    /// 두 번째, 세 번째 종류. 바뀌면 화면을 다시 그리려고 지켜본다. 없으면 `store`와 같은 객체를 넣어 둔다.
     @ObservedObject private var extra: DeviceStore
-    private let hasExtra: Bool
+    @ObservedObject private var third: DeviceStore
+    /// 실제로 받은 추가 종류만 순서대로 담는다. 읽기와 표시는 이 목록으로 한다.
+    private let extras: [DeviceStore]
     private let title: String
     private let isActive: Bool
     private let content: Content
@@ -50,13 +52,22 @@ struct DeviceScreen<Content: View>: View {
     init(
         store: DeviceStore,
         also extra: DeviceStore? = nil,
+        and third: DeviceStore? = nil,
         title: String? = nil,
         isActive: Bool,
         @ViewBuilder content: () -> Content
     ) {
         _store = ObservedObject(wrappedValue: store)
         _extra = ObservedObject(wrappedValue: extra ?? store)
-        hasExtra = extra != nil
+        _third = ObservedObject(wrappedValue: third ?? store)
+        var others: [DeviceStore] = []
+        if let extra = extra {
+            others.append(extra)
+        }
+        if let third = third {
+            others.append(third)
+        }
+        extras = others
         self.title = title ?? store.kind.title
         self.isActive = isActive
         self.content = content()
@@ -71,9 +82,9 @@ struct DeviceScreen<Content: View>: View {
                             .foregroundStyle(.orange)
                     }
                 }
-                if hasExtra, let error = extra.loadError {
+                ForEach(extraErrors, id: \.self) { error in
                     Section {
-                        Label(extra.kind.title + ": " + error, systemImage: "exclamationmark.triangle")
+                        Label(error, systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
                     }
                 }
@@ -99,8 +110,8 @@ struct DeviceScreen<Content: View>: View {
             }
             .refreshable {
                 await store.reload()
-                if hasExtra {
-                    await extra.reload()
+                for other in extras {
+                    await other.reload()
                 }
             }
         }
@@ -108,9 +119,12 @@ struct DeviceScreen<Content: View>: View {
         .task(id: shouldLoad) {
             if shouldLoad {
                 await store.loadIfStale()
-                // 첫 요청을 기다리는 사이에 탭을 떠났으면 두 번째는 보내지 않는다.
-                if hasExtra, !Task.isCancelled {
-                    await extra.loadIfStale()
+                // 앞 요청을 기다리는 사이에 탭을 떠났으면 다음 것은 보내지 않는다.
+                for other in extras {
+                    if Task.isCancelled {
+                        break
+                    }
+                    await other.loadIfStale()
                 }
             }
         }
@@ -122,15 +136,46 @@ struct DeviceScreen<Content: View>: View {
     }
 
     private var isLoading: Bool {
-        store.isLoading || (hasExtra && extra.isLoading)
+        if store.isLoading {
+            return true
+        }
+        for other in extras where other.isLoading {
+            return true
+        }
+        return false
     }
 
     private var notice: String? {
-        store.notice ?? (hasExtra ? extra.notice : nil)
+        if let text = store.notice {
+            return text
+        }
+        for other in extras {
+            if let text = other.notice {
+                return text
+            }
+        }
+        return nil
     }
 
     private var isEmpty: Bool {
-        store.devices.isEmpty && (!hasExtra || extra.devices.isEmpty)
+        if !store.devices.isEmpty {
+            return false
+        }
+        for other in extras where !other.devices.isEmpty {
+            return false
+        }
+        return true
+    }
+
+    /// 추가 종류의 읽기 오류. 어느 종류인지 앞에 붙인다.
+    private var extraErrors: [String] {
+        var list: [String] = []
+        for other in extras {
+            if let error = other.loadError {
+                list.append(other.kind.title + ": " + error)
+            }
+        }
+        return list
     }
 
     private var shouldLoad: Bool {
@@ -145,8 +190,11 @@ struct DeviceScreen<Content: View>: View {
                 // 보여 준 것만 지운다.
                 if store.notice != nil {
                     store.notice = nil
-                } else if hasExtra {
-                    extra.notice = nil
+                    return
+                }
+                for other in extras where other.notice != nil {
+                    other.notice = nil
+                    return
                 }
             }
         )

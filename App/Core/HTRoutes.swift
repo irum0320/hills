@@ -36,6 +36,8 @@ enum HTCommand {
     /// 가스 감지와 화재 감지. 값은 `detected` 또는 `undetected`. (확인됨, 문서 4.5절)
     static let gas = "gas"
     static let fire = "fire"
+    /// 일괄 스위치의 소등 상태. `on`이면 소등, `off`면 점등. (상태는 확인됨, 문서 4.5절)
+    static let light = "light"
 }
 
 enum HTDetection {
@@ -57,6 +59,8 @@ enum DeviceKind: String, CaseIterable {
     case wallsocket
     /// 가스 밸브. 잠그기만 할 수 있다. (문서 4.7절)
     case gas
+    /// 일괄 스위치. 웹에는 이 단지에서 화면이 막혀 있다. (문서 4.10절)
+    case multiSwitch = "multi_switch"
 
     /// 목록 API의 `deviceType` 값. (확인됨, 문서 4.5절)
     var deviceType: String {
@@ -72,6 +76,7 @@ enum DeviceKind: String, CaseIterable {
         case .fan: return "fans"
         case .wallsocket: return "wall-sockets"
         case .gas: return "gases"
+        case .multiSwitch: return "switches"
         }
     }
 
@@ -89,11 +94,14 @@ enum DeviceKind: String, CaseIterable {
             // 환기는 켜기만 fans로, 끄기와 풍량은 웹이 aircons로 보낸다.
             return command == HTCommand.power && value == HTPower.on ? "fans" : "aircons"
         case .wallsocket:
-            // 코드 기준. 실제로 보내 본 적이 없다. (문서 4.5절)
+            // 전원 켜기/끄기는 이 주소로 된다. (확인됨, 2026-12-16 기기에서)
             return "wall-sockets"
         case .gas:
             // 코드 기준. 실제로 보내 본 적이 없다. (문서 4.5절)
             return "gases"
+        case .multiSwitch:
+            // 주소는 웹 코드와 같다. 보내는 command(`light`)는 문서 4.10절의 후보다. 보내 본 적이 없다.
+            return "switches"
         }
     }
 
@@ -107,9 +115,11 @@ enum DeviceKind: String, CaseIterable {
         case .aircon:
             return command != HTCommand.mode             // mode는 코드 기준
         case .wallsocket:
-            return false                                 // power는 코드 기준, sleep은 후보
+            return true                                  // power와 sleep 모두 기기에서 확인됨 (2026-12-16)
         case .gas:
             return false                                 // power=off는 코드 기준
+        case .multiSwitch:
+            return false                                 // light는 후보 (문서 4.10절)
         }
     }
 
@@ -121,6 +131,7 @@ enum DeviceKind: String, CaseIterable {
         case .fan: return "환기"
         case .wallsocket: return "콘센트"
         case .gas: return "가스"
+        case .multiSwitch: return "일괄 스위치"
         }
     }
 
@@ -132,6 +143,7 @@ enum DeviceKind: String, CaseIterable {
         case .fan: return "wind"
         case .wallsocket: return "powerplug"
         case .gas: return "flame"
+        case .multiSwitch: return "lightbulb.slash"
         }
     }
 }
