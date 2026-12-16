@@ -8,7 +8,7 @@ struct LoginCredential: Codable {
 }
 
 /// ID와 비밀번호를 iPhone Keychain에만 보관한다. (2026-12-16 사용자 결정)
-/// 값은 기록하지 않고, 화면에 다시 보여 주지 않으며, HT 로그인 화면에 입력할 때만 읽는다.
+/// 값은 기록하지 않고, 화면에 다시 보여 주지 않으며, 로그인 요청을 만들 때(직접 로그인)나 HT 로그인 화면에 입력할 때만 읽는다.
 enum CredentialStore {
     private static let service = "local.homecontrol.autologin"
     private static let account = "ht"

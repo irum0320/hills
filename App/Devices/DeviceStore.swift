@@ -112,6 +112,13 @@ final class DeviceStore: ObservableObject {
     func send(_ command: String, _ value: String, to device: Device) async -> Bool {
         let id = device.id
         guard pending[id] == nil else { return false }
+        // 가스는 잠그기만, 그것도 열려 있다고 읽힐 때만 보낸다. 화면이 잘못 불러도 여기서 막는다. (문서 6장)
+        if kind == .gas {
+            guard command == HTCommand.power, value == HTPower.off,
+                  currentValue(command, of: id) == HTPower.on else {
+                return false
+            }
+        }
         pending[id] = StatusItem(command: command, value: value)
         defer { pending[id] = nil }
 

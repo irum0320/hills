@@ -108,7 +108,8 @@ struct DeviceScreen<Content: View>: View {
         .task(id: shouldLoad) {
             if shouldLoad {
                 await store.loadIfStale()
-                if hasExtra {
+                // 첫 요청을 기다리는 사이에 탭을 떠났으면 두 번째는 보내지 않는다.
+                if hasExtra, !Task.isCancelled {
                     await extra.loadIfStale()
                 }
             }

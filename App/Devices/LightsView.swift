@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// 조명. 방(`deviceLocation`)별로 묶어 보여 준다. 맨 위에 엘리베이터 호출 버튼이 있다.
+/// 조명. 방(`deviceLocation`)별로 묶어 보여 준다. 맨 위에 엘리베이터 호출 버튼과 가스 밸브가 있다.
 struct LightsView: View {
     @ObservedObject var store: DeviceStore
+    @ObservedObject var gas: DeviceStore
     let isActive: Bool
 
     var body: some View {
-        DeviceScreen(store: store, isActive: isActive) {
+        DeviceScreen(store: store, also: gas, isActive: isActive) {
             ElevatorSection()
+            GasSection(store: gas)
             ForEach(rooms) { room in
                 Section {
                     ForEach(room.devices) { device in

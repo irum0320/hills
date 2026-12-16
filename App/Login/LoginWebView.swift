@@ -1,8 +1,9 @@
 import SwiftUI
 import WebKit
 
-// 로그인은 HT 웹 화면을 그대로 띄워서 한다. (문서 2장의 권장 방식)
-// 암호화와 `/login` 전송은 언제나 HT 웹 page의 코드가 한다. 앱은 `/login`을 직접 부르지 않는다.
+// HT 웹 화면을 그대로 띄워서 하는 로그인. (문서 2장의 권장 방식)
+// 2026-12-16부터는 직접 로그인(`LoginGate`, `HTClient.directLogin`)이 기본이고, 이 화면은 그것이 안 될 때의 대비용이다.
+// 이 화면에서는 암호화와 `/login` 전송을 HT 웹 page의 코드가 한다.
 // 로그인이 끝나면 cookie만 SessionStore가 복사한다.
 //
 // 자동 로그인 (2026-12-16 사용자 결정):

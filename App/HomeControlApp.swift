@@ -19,6 +19,7 @@ struct HomeControlApp: App {
 final class AppModel: ObservableObject {
     let log: RequestLog
     let session: SessionStore
+    let client: HTClient
     /// 마이 힐스(엘리베이터 호출). HT 로그인과는 따로다.
     let hills: HillsStore
     let lights: DeviceStore
@@ -26,6 +27,7 @@ final class AppModel: ObservableObject {
     let aircons: DeviceStore
     let fans: DeviceStore
     let sockets: DeviceStore
+    let gas: DeviceStore
 
     init() {
         let log = RequestLog()
@@ -33,17 +35,19 @@ final class AppModel: ObservableObject {
         let client = HTClient(session: session, log: log)
         self.log = log
         self.session = session
+        self.client = client
         hills = HillsStore(log: log)
         lights = DeviceStore(kind: .light, client: client)
         heating = DeviceStore(kind: .heating, client: client)
         aircons = DeviceStore(kind: .aircon, client: client)
         fans = DeviceStore(kind: .fan, client: client)
         sockets = DeviceStore(kind: .wallsocket, client: client)
+        gas = DeviceStore(kind: .gas, client: client)
     }
 
     func logout() async {
         await session.logout()
-        for store in [lights, heating, aircons, fans, sockets] {
+        for store in [lights, heating, aircons, fans, sockets, gas] {
             store.reset()
         }
     }
@@ -58,7 +62,7 @@ enum AppTab: Hashable {
     case settings
 }
 
-/// 로그인이 필요하면 로그인 화면을, 아니면 탭 화면을 보여 준다.
+/// 로그인이 필요하면 로그인 화면(`LoginGate`)을, 아니면 탭 화면을 보여 준다.
 struct RootView: View {
     let model: AppModel
 
@@ -71,7 +75,7 @@ struct RootView: View {
             if !session.isReady {
                 ProgressView()
             } else if session.needsLogin {
-                LoginView()
+                LoginGate(client: model.client)
             } else {
                 MainTabView(model: model, tab: $tab)
             }
@@ -89,7 +93,7 @@ struct MainTabView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            LightsView(store: model.lights, isActive: tab == .light)
+            LightsView(store: model.lights, gas: model.gas, isActive: tab == .light)
                 .tabItem {
                     Label(DeviceKind.light.title, systemImage: DeviceKind.light.symbol)
                 }

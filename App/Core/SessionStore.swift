@@ -1,7 +1,7 @@
 import Foundation
 import WebKit
 
-/// 로그인 상태와 cookie를 맡는다. 네트워크 요청은 보내지 않는다.
+/// 로그인 상태와 cookie를 맡는다. 네트워크 요청은 보내지 않는다. (로그인 요청은 `HTClient.directLogin`이 보낸다)
 /// cookie 값은 읽어서 옮기기만 하고, 기록하거나 따로 저장하지 않는다. 보관은 iOS의 cookie 저장소가 한다.
 @MainActor
 final class SessionStore: ObservableObject {
@@ -72,6 +72,15 @@ final class SessionStore: ObservableObject {
             self.userAgent = userAgent
             defaults.set(userAgent, forKey: Keys.userAgent)
         }
+        finishLogin(automatic: automatic)
+    }
+
+    /// 직접 로그인(`HTClient.directLogin`)이 끝났을 때. cookie는 URLSession이 이미 저장소에 넣어 두었다.
+    func completeDirectLogin(automatic: Bool) {
+        finishLogin(automatic: automatic)
+    }
+
+    private func finishLogin(automatic: Bool) {
         let now = Date()
         lastLogin = now
         defaults.set(now, forKey: Keys.lastLogin)
@@ -95,18 +104,19 @@ final class SessionStore: ObservableObject {
         autoLoginAwaitingProof = false
         let justLoggedIn = lastLogin.map { Date().timeIntervalSince($0) < 60 } ?? false
         loginNotice = justLoggedIn
-            ? "로그인이 확인되지 않았습니다. HT 홈 화면이 뜬 뒤에 완료를 눌러 주세요."
+            ? "로그인 직후의 요청이 거절됐습니다. 다시 로그인해 주세요."
             : "로그인이 풀렸습니다. 다시 로그인해 주세요."
         needsLogin = true
     }
 
     // MARK: - 자동 로그인 (2026-12-16 사용자 결정)
     //
-    // session은 한동안 요청이 없으면 만료된다. (관찰됨) 그때 저장된 ID와 비밀번호를 HT 로그인 화면에
-    // 대신 입력하고 로그인 버튼을 한 번 누른다. 5회 실패 잠금을 피하려고 다음을 지킨다.
+    // session은 한동안 요청이 없으면 만료된다. (관찰됨) 그때 저장된 ID와 비밀번호로 로그인 요청을
+    // 한 번 보낸다. (직접 로그인. 대비용인 웹 화면에서는 대신 입력하고 버튼을 한 번 누른다)
+    // 5회 실패 잠금을 피하려고 다음을 지킨다.
     // - 자동 제출은 만료 한 번에 1회뿐이다. 다시 시도하지 않는다.
     // - 제출 직전에 자동 로그인을 멈춰 둔다. 다시 켜는 조건은 둘 다다:
-    //   로그인 화면을 벗어났고, 그 뒤 첫 API 요청이 성공했다. (저장된 정보가 맞다는 증거)
+    //   로그인이 끝났고, 그 뒤 첫 API 요청이 성공했다. (저장된 정보가 맞다는 증거)
     //   하나라도 확인되지 않으면 사용자가 설정에서 다시 켤 때까지 멈춘 채로 둔다.
     // - 직전 60초 안에 자동 로그인을 했으면 또 하지 않는다. (반복 방지)
 
